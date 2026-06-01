@@ -10,7 +10,7 @@
         <text class="action-bar__icon-label">{{ isFav ? '已收藏' : '收藏' }}</text>
       </view>
       <view class="action-bar__icon" @click="onDelete">
-        <text class="action-bar__icon-symbol action-bar__icon-symbol--danger">⌫</text>
+        <text class="action-bar__icon-symbol action-bar__icon-symbol--danger">🗑</text>
         <text class="action-bar__icon-label">删除</text>
       </view>
       <view class="action-bar__icon" @click="onMore">
@@ -157,10 +157,14 @@ export default {
 
 <style scoped>
 .action-bar {
-  flex-shrink: 0;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
   background: var(--memo-bg-secondary);
   border-top: 1rpx solid var(--memo-border);
   padding-bottom: env(safe-area-inset-bottom);
+  z-index: 100;
 }
 
 .action-bar__icons {
@@ -197,7 +201,7 @@ export default {
 }
 
 .action-bar__icon-symbol--danger {
-  color: var(--memo-danger);
+  color: var(--memo-text);
 }
 
 .action-bar__icon-label {

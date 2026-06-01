@@ -1,18 +1,18 @@
 <template>
   <view class="editor" :class="'theme-' + currentTheme">
-    <view class="editor__navbar" :style="{ paddingTop: statusBarHeight + 'px' }">
+    <view class="editor__navbar" :style="{ paddingTop: (statusBarHeight + 14) + 'px' }">
       <view class="editor__navbar-inner">
         <view class="editor__nav-left" @click="goBack">
           <text class="editor__back-icon">‹</text>
         </view>
-        <text class="editor__nav-title">{{ isNew ? '新建笔记' : (isEditing ? '编辑笔记' : '笔记详情') }}</text>
+        <text class="editor__nav-title">{{ isNew ? '新建笔记' : (isEditing ? '笔记详情' : '笔记详情') }}</text>
         <view class="editor__nav-right">
           <text v-if="pageType === 'note' && (isEditing || isNew)" class="editor__save-top" @click="saveNote">保存</text>
         </view>
       </view>
     </view>
 
-    <view v-if="pageType === 'note' && !isEditing && !isNew" class="editor__body" @click="enterEditMode">
+    <view v-if="pageType === 'note' && !isEditing && !isNew" class="editor__body" :style="{ paddingBottom: '140rpx' }" @click="enterEditMode">
       <view class="editor__meta-bar">
         <view class="editor__meta-row">
           <text class="editor__meta-label">时间</text>
@@ -31,7 +31,7 @@
       </view>
 
       <view class="editor__readonly-content">
-        <text class="editor__readonly-text" :style="contentStyle">{{ noteData.content || '暂无内容' }}</text>
+        <rich-text :nodes="mdNodes" class="editor__readonly-text"></rich-text>
       </view>
 
       <view v-if="noteData.images && noteData.images.length" class="editor__images">
@@ -53,7 +53,7 @@
       />
     </view>
 
-    <view v-if="pageType === 'note' && (isEditing || isNew)" class="editor__body" :style="{ paddingBottom: keyboardHeight + 'px' }">
+    <view v-if="pageType === 'note' && (isEditing || isNew)" class="editor__body" :style="{ paddingBottom: editBodyPadding }">
       <view class="editor__meta-bar">
         <view class="editor__meta-row">
           <text class="editor__meta-label">时间</text>
@@ -62,10 +62,16 @@
           <text class="editor__meta-value">{{ getTimePeriodFromTimestamp(noteData.createdAt || Date.now()) }}</text>
         </view>
         <view class="editor__meta-row">
-          <text class="editor__meta-label">分类</text>
-          <picker :range="categoryNames" :value="categoryIndex" @change="onCategoryChange">
-            <text class="editor__meta-value editor__meta-value--link">{{ currentCategoryName }}</text>
-          </picker>
+          <view class="editor__meta-left">
+            <text class="editor__meta-label">分类</text>
+            <picker :range="categoryNames" :value="categoryIndex" @change="onCategoryChange">
+              <text class="editor__meta-value editor__meta-value--link">{{ currentCategoryName }}</text>
+            </picker>
+          </view>
+          <view class="editor__meta-right">
+            <text class="meta-mode-btn" :class="{ 'meta-mode-btn--active': editSubMode === 'preview' }" @click="editSubMode = 'preview'">预览模式</text>
+            <text class="meta-mode-btn" :class="{ 'meta-mode-btn--active': editSubMode === 'edit' }" @click="editSubMode = 'edit'">编辑模式</text>
+          </view>
         </view>
       </view>
 
@@ -80,18 +86,21 @@
         />
       </view>
 
-      <view class="editor__content-wrap">
+      <view v-if="editSubMode === 'edit'" class="editor__content-wrap">
         <textarea
-          class="editor__content"
+          class="editor__content editor__content--md"
           v-model="noteData.content"
-          placeholder="开始写笔记..."
+          placeholder="开始用 Markdown 写笔记..."
           placeholder-style="color: var(--memo-text-tertiary);"
-          :style="contentStyle"
           auto-height
           :maxlength="10000"
           :adjust-position="true"
           @blur="onContentBlur"
         />
+      </view>
+
+      <view v-if="editSubMode === 'preview'" class="editor__content-wrap" @click="editSubMode = 'edit'">
+        <rich-text :nodes="mdNodes" class="editor__md-preview"></rich-text>
       </view>
 
       <view v-if="noteData.images && noteData.images.length" class="editor__images">
@@ -103,12 +112,12 @@
         </view>
       </view>
 
-      <view class="editor__toolbar-wrap" :class="{ 'editor__toolbar-wrap--sticky': keyboardOpen }">
+      <view class="editor__toolbar-wrap" :style="{ bottom: keyboardHeight + 'px' }">
         <EditorToolbar
           @insertImage="insertImage"
           @insertLink="insertLink"
-          @insertAudio="insertAudio"
-          @applyStyle="applyStyle"
+          @insertBold="insertBold"
+          @insertCodeBlock="insertCodeBlock"
         />
       </view>
 
@@ -182,6 +191,7 @@ import { noteState, noteActions } from '../../store/noteStore'
 import { todoState, todoActions } from '../../store/todoStore'
 import { themeActions } from '../../store/themeStore'
 import { formatDate, getTimePeriodFromTimestamp, extractFirstSentence, uuid } from '../../utils/helpers'
+import { parseMarkdown } from '../../utils/markdownParser'
 import EditorToolbar from '../../components/EditorToolbar.vue'
 import NoteActionBar from '../../components/NoteActionBar.vue'
 
@@ -193,6 +203,7 @@ export default {
       editId: '',
       isNew: true,
       isEditing: false,
+      editSubMode: 'edit',
       originalFavorite: false,
       statusBarHeight: 20,
       currentTheme: 'default',
@@ -254,6 +265,12 @@ export default {
         fontSize: (s.fontSize || 28) + 'rpx',
         color: s.color || 'var(--memo-text)'
       }
+    },
+    mdNodes() {
+      return parseMarkdown(this.noteData.content)
+    },
+    editBodyPadding() {
+      return (this.keyboardHeight + 110) + 'px'
     }
   },
   onLoad(options) {
@@ -417,16 +434,34 @@ export default {
     insertLink() {
       uni.showModal({
         title: '插入链接',
+        content: '请输入链接文字',
         editable: true,
-        placeholderText: '请输入链接地址',
-        success: (res) => {
-          if (res.confirm && res.content) {
-            if (!this.noteData.links) this.noteData.links = []
-            this.noteData.links.push(res.content)
-            this.noteData.content += '\n[链接] ' + res.content
-          }
+        placeholderText: '链接文字',
+        success: (res1) => {
+          if (!res1.confirm) return
+          const linkText = res1.content || '链接'
+          uni.showModal({
+            title: '插入链接',
+            content: '请输入链接地址',
+            editable: true,
+            placeholderText: 'https://',
+            success: (res2) => {
+              if (res2.confirm) {
+                const url = res2.content || 'https://'
+                this.noteData.content += '\n[' + linkText + '](' + url + ')'
+              }
+            }
+          })
         }
       })
+    },
+
+    insertBold() {
+      this.noteData.content += '**粗体文字**'
+    },
+
+    insertCodeBlock() {
+      this.noteData.content += '\n```\n代码内容\n```\n'
     },
 
     insertAudio() {
@@ -476,6 +511,7 @@ export default {
 
     enterEditMode() {
       this.isEditing = true
+      this.editSubMode = 'edit'
     },
 
     onToggleFavorite() {
@@ -534,7 +570,7 @@ export default {
   display: flex;
   align-items: center;
   padding: 0 24rpx;
-  height: 88rpx;
+  height: 100rpx;
 }
 
 .editor__nav-left {
@@ -553,22 +589,42 @@ export default {
 .editor__nav-title {
   flex: 1;
   text-align: center;
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 600;
   color: var(--memo-text);
 }
 
 .editor__nav-right {
-  width: 80rpx;
   display: flex;
   justify-content: flex-end;
 }
 
+.editor__nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.editor__mode-toggle {
+  font-size: 24rpx;
+  color: var(--memo-text-tertiary);
+  padding: 6rpx 14rpx;
+  border-radius: 8rpx;
+  transition: all 0.15s;
+}
+
+.editor__mode-toggle--active {
+  color: var(--memo-primary);
+  background: var(--memo-primary-light);
+  font-weight: 600;
+}
+
 .editor__save-top {
-  font-size: 28rpx;
+  font-size: 32rpx;
   color: var(--memo-primary);
   font-weight: 600;
   padding: 8rpx 16rpx;
+  margin-top: 12rpx;
 }
 
 .editor__body {
@@ -588,7 +644,35 @@ export default {
 .editor__meta-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8rpx;
+}
+
+.editor__meta-left {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.editor__meta-right {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  margin-left: 32rpx;
+}
+
+.meta-mode-btn {
+  font-size: 22rpx;
+  color: var(--memo-text-tertiary);
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
+  transition: all 0.15s;
+}
+
+.meta-mode-btn--active {
+  color: var(--memo-primary);
+  font-weight: 700;
+  background: var(--memo-primary-light);
 }
 
 .editor__meta-label {
@@ -624,7 +708,7 @@ export default {
 }
 
 .editor__content-wrap {
-  padding: 20rpx 28rpx;
+  padding: 20rpx 36rpx;
 }
 
 .editor__content {
@@ -675,9 +759,14 @@ export default {
 }
 
 .editor__toolbar-wrap {
-  flex-shrink: 0;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
   border-top: 1rpx solid var(--memo-border);
   background: var(--memo-bg-secondary);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .editor__spacer {
@@ -815,5 +904,26 @@ export default {
   line-height: 1.9;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+.editor__content--md {
+  background: var(--memo-md-edit-bg) !important;
+  color: var(--memo-md-edit-text) !important;
+  font-family: 'Courier New', Consolas, monospace !important;
+  font-size: 28rpx !important;
+  line-height: 1.8 !important;
+  border-radius: 12rpx;
+  border: 1rpx solid var(--memo-border);
+  padding: 24rpx !important;
+  min-height: 400rpx !important;
+  width: auto !important;
+}
+
+.editor__md-preview {
+  font-size: 30rpx;
+  color: var(--memo-text);
+  line-height: 1.9;
+  word-break: break-all;
+  padding: 20rpx 0;
 }
 </style>

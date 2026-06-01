@@ -28,6 +28,8 @@ page {
 	--memo-success: #10B981;
 	--memo-danger: #EF4444;
 	--memo-danger-bg: #FEF2F2;
+	--memo-md-edit-bg: #EEF2FF;
+	--memo-md-edit-text: #1F2937;
 	background: var(--memo-bg);
 	color: var(--memo-text);
 	font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
@@ -52,6 +54,8 @@ page {
 	--memo-search-bg: #EDE8E0;
 	--memo-tabbar-bg: rgba(245,240,235,0.95);
 	--memo-fab-shadow: 0 6rpx 20rpx rgba(74,74,74,0.25);
+	--memo-md-edit-bg: #F0EDE8;
+	--memo-md-edit-text: #2C2C2C;
 }
 
 .theme-vintage {
@@ -72,6 +76,8 @@ page {
 	--memo-search-bg: #F5ECD7;
 	--memo-tabbar-bg: rgba(253,246,227,0.95);
 	--memo-fab-shadow: 0 6rpx 20rpx rgba(184,115,51,0.3);
+	--memo-md-edit-bg: #FDF0E0;
+	--memo-md-edit-text: #4A3728;
 }
 
 .theme-healing {
@@ -92,6 +98,8 @@ page {
 	--memo-search-bg: #D1FAE5;
 	--memo-tabbar-bg: rgba(240,249,244,0.94);
 	--memo-fab-shadow: 0 8rpx 24rpx rgba(110,231,183,0.3);
+	--memo-md-edit-bg: #ECFDF5;
+	--memo-md-edit-text: #064E3B;
 }
 
 .theme-lavender {
@@ -112,6 +120,8 @@ page {
 	--memo-search-bg: #EDE9FE;
 	--memo-tabbar-bg: rgba(245,243,255,0.94);
 	--memo-fab-shadow: 0 8rpx 24rpx rgba(167,139,250,0.3);
+	--memo-md-edit-bg: #EDE9FE;
+	--memo-md-edit-text: #3B2F5E;
 }
 
 .theme-sunset {
@@ -132,5 +142,7 @@ page {
 	--memo-search-bg: #FFEDD5;
 	--memo-tabbar-bg: rgba(255,247,237,0.94);
 	--memo-fab-shadow: 0 8rpx 24rpx rgba(251,146,60,0.3);
+	--memo-md-edit-bg: #FFEDD5;
+	--memo-md-edit-text: #431407;
 }
 </style>
