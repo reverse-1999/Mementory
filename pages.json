@@ -1,0 +1,73 @@
+{
+	"pages": [
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationBarTitleText": "",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/todos/todos",
+			"style": {
+				"navigationBarTitleText": "",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/editor/editor",
+			"style": {
+				"navigationBarTitleText": "",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/search/search",
+			"style": {
+				"navigationBarTitleText": "搜索",
+				"navigationStyle": "default"
+			}
+		},
+		{
+			"path": "pages/settings/settings",
+			"style": {
+				"navigationBarTitleText": "设置",
+				"navigationStyle": "default"
+			}
+		},
+		{
+			"path": "pages/dev-docs/dev-docs",
+			"style": {
+				"navigationBarTitleText": "开发文档",
+				"navigationStyle": "default"
+			}
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "Mementory",
+		"navigationBarBackgroundColor": "#F8F9FB",
+		"backgroundColor": "#F8F9FB"
+	},
+	"tabBar": {
+		"color": "#9CA3AF",
+		"selectedColor": "#6366F1",
+		"backgroundColor": "#FFFFFF",
+		"borderStyle": "white",
+		"fontSize": "28px",
+		"fontWeight": "bold",
+		"iconWidth": "0px",
+		"spacing": 3,
+		"list": [
+			{
+				"pagePath": "pages/index/index",
+				"text": "笔记"
+			},
+			{
+				"pagePath": "pages/todos/todos",
+				"text": "待办"
+			}
+		]
+	},
+	"uniIdRouter": {}
+}

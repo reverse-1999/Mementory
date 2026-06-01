@@ -1,0 +1,57 @@
+/* ============================================
+   Memento 备忘录 - 主题系统
+   所有视觉参数集中管理，后期换肤只改此文件
+   ============================================ */
+
+/* ---- uni-app 内置变量（保留兼容） ---- */
+$uni-color-primary: #6366F1;
+$uni-color-success: #10B981;
+$uni-color-warning: #F59E0B;
+$uni-color-error: #EF4444;
+$uni-text-color: #1F2937;
+$uni-text-color-inverse: #FFFFFF;
+$uni-text-color-grey: #9CA3AF;
+$uni-text-color-placeholder: #9CA3AF;
+$uni-text-color-disable: #D1D5DB;
+$uni-bg-color: #FFFFFF;
+$uni-bg-color-grey: #F3F4F6;
+$uni-bg-color-hover: #E5E7EB;
+$uni-bg-color-mask: rgba(0, 0, 0, 0.45);
+$uni-border-color: #E5E7EB;
+$uni-font-size-sm: 24rpx;
+$uni-font-size-base: 28rpx;
+$uni-font-size-lg: 32rpx;
+$uni-img-size-sm: 40rpx;
+$uni-img-size-base: 52rpx;
+$uni-img-size-lg: 80rpx;
+$uni-border-radius-sm: 8rpx;
+$uni-border-radius-base: 12rpx;
+$uni-border-radius-lg: 20rpx;
+
+/* ---- Memento 主题变量（SCSS 变量 → 编译时生效，用于 uni.scss 内部和组件直接使用） ---- */
+
+/* 默认主题 - 素雅白 */
+$memo-bg: #F8F9FB;
+$memo-bg-secondary: #FFFFFF;
+$memo-card-bg: #FFFFFF;
+$memo-card-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.06);
+$memo-card-radius: 16rpx;
+$memo-primary: #6366F1;
+$memo-primary-light: #EEF2FF;
+$memo-accent: #F59E0B;
+$memo-accent-light: #FFFBEB;
+$memo-text: #1F2937;
+$memo-text-secondary: #6B7280;
+$memo-text-tertiary: #9CA3AF;
+$memo-border: #E5E7EB;
+$memo-divider: #F3F4F6;
+$memo-category-active: #6366F1;
+$memo-category-active-bg: #EEF2FF;
+$memo-fab-bg: #6366F1;
+$memo-fab-shadow: 0 8rpx 24rpx rgba(99, 102, 241, 0.35);
+$memo-navbar-bg: rgba(248, 249, 251, 0.85);
+$memo-search-bg: #F3F4F6;
+$memo-highlight: #FEF08A;
+$memo-success: #10B981;
+$memo-danger: #EF4444;
+$memo-danger-bg: #FEF2F2;
