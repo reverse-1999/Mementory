@@ -48,11 +48,20 @@
           >
             <text>笔记形式</text>
           </view>
+          <view
+            class="action-bar__share-tab"
+            :class="{ 'action-bar__share-tab--active': shareType === 'wechat' }"
+            @click="shareType = 'wechat'"
+          >
+            <text>微信分享</text>
+          </view>
         </view>
 
         <view class="action-bar__share-preview">
           <view v-if="shareType === 'image'" class="action-bar__share-card-image">
-            <view class="action-bar__share-card-bg">
+            <canvas canvas-id="shareCanvas" class="action-bar__share-canvas"></canvas>
+            <image v-if="shareImagePath" :src="shareImagePath" mode="aspectFit" class="action-bar__share-result"></image>
+            <view v-if="!shareImagePath" class="action-bar__share-card-bg">
               <text class="action-bar__share-card-watermark">Mementory</text>
               <text class="action-bar__share-card-title">{{ note.title || '无标题' }}</text>
               <text class="action-bar__share-card-content">{{ contentPreview }}</text>
@@ -76,10 +85,19 @@
               <text class="action-bar__share-mini-content">{{ contentPreview }}</text>
             </view>
           </view>
+
+          <view v-if="shareType === 'wechat'" class="action-bar__share-wechat-preview">
+            <text class="action-bar__share-wechat-icon">💬</text>
+            <text class="action-bar__share-wechat-title">发送给微信好友</text>
+            <text class="action-bar__share-wechat-desc">好友将看到笔记标题和内容预览</text>
+          </view>
         </view>
 
         <view class="action-bar__share-actions">
-          <view class="action-bar__share-btn" @click="doShare">确认分享</view>
+          <button v-if="shareType === 'wechat'" class="action-bar__share-btn action-bar__share-btn--primary" open-type="share">
+            发送给朋友
+          </button>
+          <view v-else class="action-bar__share-btn" @click="doShare">确认分享</view>
         </view>
       </view>
     </view>
@@ -88,6 +106,7 @@
 
 <script>
 import { formatDate, getTimePeriodFromTimestamp, getContentPreview } from '../utils/helpers'
+import { stripMarkdown } from '../utils/markdownParser'
 
 export default {
   name: 'NoteActionBar',
@@ -103,12 +122,13 @@ export default {
     return {
       showShare: false,
       shareType: 'image',
+      shareImagePath: '',
       isFav: false
     }
   },
   computed: {
     contentPreview() {
-      return getContentPreview(this.note.content, 80)
+      return getContentPreview(stripMarkdown(this.note.content), 80)
     }
   },
   watch: {
@@ -121,9 +141,9 @@ export default {
     toggleShare() {
       this.showShare = !this.showShare
       this.shareType = 'image'
+      this.shareImagePath = ''
     },
     onFavorite() {
-      this.isFav = !this.isFav
       this.$emit('favorite')
     },
     onDelete() {
@@ -133,23 +153,127 @@ export default {
       this.$emit('more')
     },
     doShare() {
-      const shareData = {
+      var shareData = {
         title: this.note.title || '无标题',
         content: this.note.content || '',
         type: this.shareType
       }
-      this.$emit('share', shareData)
-      this.showShare = false
+      var self = this
       if (this.shareType === 'text') {
         uni.setClipboardData({
-          data: shareData.title + '\n\n' + shareData.content,
-          success: () => {
+          data: shareData.title + '\n\n' + stripMarkdown(shareData.content),
+          success: function() {
             uni.showToast({ title: '已复制到剪贴板', icon: 'none' })
           }
         })
+        self.showShare = false
       } else {
-        uni.showToast({ title: '分享功能已触发', icon: 'none' })
+        self.drawShareCard(self.shareType, function(imagePath) {
+          if (imagePath) {
+            self.shareImagePath = imagePath
+            self.$emit('share', shareData)
+            uni.saveImageToPhotosAlbum({
+              filePath: imagePath,
+              success: function() {
+                uni.showToast({ title: '已保存到相册', icon: 'success' })
+                self.showShare = false
+                self.shareImagePath = ''
+              },
+              fail: function() {
+                uni.showToast({ title: '已生成图片', icon: 'none' })
+                self.showShare = false
+                self.shareImagePath = ''
+              }
+            })
+          } else {
+            uni.showToast({ title: '生成失败', icon: 'none' })
+          }
+        })
       }
+    },
+    drawShareCard(type, callback) {
+      var self = this
+      var ctx = uni.createCanvasContext('shareCanvas', this)
+      var w = 280
+      var h = type === 'card' ? 200 : 340
+      var title = self.note.title || '无标题'
+      var preview = getContentPreview(stripMarkdown(self.note.content), 100)
+      var dateStr = formatDate(self.note.createdAt, 'full')
+
+      ctx.setFillStyle('#6366F1')
+      ctx.fillRect(0, 0, w, h)
+
+      var gradient = ctx.createLinearGradient(0, 0, 0, h)
+      gradient.addColorStop(0, '#6366F1')
+      gradient.addColorStop(1, '#EC4899')
+      ctx.setFillStyle(gradient)
+      ctx.fillRect(0, 0, w, h)
+
+      ctx.setFillStyle('rgba(255,255,255,0.6)')
+      ctx.setFontSize(10)
+      ctx.setTextAlign('center')
+      ctx.fillText('M E M E N T O R Y', w / 2, 30)
+
+      ctx.setFillStyle('#FFFFFF')
+      ctx.setFontSize(type === 'card' ? 16 : 20)
+      ctx.setTextAlign('center')
+      var lines = self.wrapText(ctx, title, w - 32)
+      var y = type === 'card' ? 60 : 70
+      lines.forEach(function(line) {
+        ctx.fillText(line, w / 2, y)
+        y += 22
+      })
+
+      ctx.setFillStyle('rgba(255,255,255,0.85)')
+      ctx.setFontSize(12)
+      ctx.setTextAlign('center')
+      var pLines = self.wrapText(ctx, preview, w - 40)
+      y += 10
+      pLines.forEach(function(line) {
+        if (y < h - 30) {
+          ctx.fillText(line, w / 2, y)
+          y += 16
+        }
+      })
+
+      ctx.setFillStyle('rgba(255,255,255,0.5)')
+      ctx.setFontSize(10)
+      ctx.setTextAlign('center')
+      ctx.fillText(dateStr, w / 2, h - 16)
+
+      ctx.draw(false, function() {
+        setTimeout(function() {
+          uni.canvasToTempFilePath({
+            canvasId: 'shareCanvas',
+            width: w,
+            height: h,
+            destWidth: w * 2,
+            destHeight: h * 2,
+            success: function(res) {
+              callback(res.tempFilePath)
+            },
+            fail: function() {
+              callback(null)
+            }
+          }, self)
+        }, 300)
+      })
+    },
+    wrapText(ctx, text, maxWidth) {
+      var lines = []
+      var currentLine = ''
+      for (var i = 0; i < text.length; i++) {
+        var testLine = currentLine + text[i]
+        var metrics = ctx.measureText(testLine)
+        if (metrics.width > maxWidth && currentLine) {
+          lines.push(currentLine)
+          currentLine = text[i]
+        } else {
+          currentLine = testLine
+        }
+      }
+      if (currentLine) lines.push(currentLine)
+      return lines
     }
   }
 }
@@ -287,6 +411,18 @@ export default {
   width: 100%;
 }
 
+.action-bar__share-canvas {
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.action-bar__share-result {
+  width: 100%;
+  max-height: 400rpx;
+  border-radius: 24rpx;
+}
+
 .action-bar__share-card-bg {
   background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 50%, #EC4899 100%);
   border-radius: 24rpx;
@@ -398,7 +534,39 @@ export default {
   color: #FFFFFF;
 }
 
+.action-bar__share-btn--primary {
+  background: #07C160;
+}
+
 .action-bar__share-btn:active {
   opacity: 0.85;
+}
+
+.action-bar__share-wechat-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300rpx;
+  background: #F0FFF4;
+  border-radius: 16rpx;
+  padding: 40rpx;
+}
+
+.action-bar__share-wechat-icon {
+  font-size: 64rpx;
+  margin-bottom: 16rpx;
+}
+
+.action-bar__share-wechat-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #07C160;
+  margin-bottom: 8rpx;
+}
+
+.action-bar__share-wechat-desc {
+  font-size: 24rpx;
+  color: var(--memo-text-tertiary);
 }
 </style>

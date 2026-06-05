@@ -56,12 +56,14 @@ export function extractFirstSentence(text) {
 
 export function highlightText(text, keyword) {
   if (!keyword || !text) return [{ text: text || '', highlight: false }]
-  const regex = new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi')
-  const parts = text.split(regex)
-  return parts.map(part => ({
-    text: part,
-    highlight: regex.test(part) || (keyword && part.toLowerCase() === keyword.toLowerCase())
-  }))
+  var escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  var regex = new RegExp('(' + escaped + ')', 'gi')
+  return text.split(regex).map(function(part) {
+    return {
+      text: part,
+      highlight: part.toLowerCase() === keyword.toLowerCase()
+    }
+  })
 }
 
 export function getContentPreview(content, maxLen = 50) {

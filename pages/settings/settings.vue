@@ -55,13 +55,6 @@
 
     <view class="settings__section">
       <view class="settings__section-title">其他</view>
-      <view class="settings__item" @click="goDevDocs">
-        <view class="settings__item-left">
-          <text class="settings__item-icon">◻</text>
-          <text class="settings__item-name">开发文档</text>
-        </view>
-        <text class="settings__item-arrow">›</text>
-      </view>
       <view class="settings__item" @click="clearAllData">
         <view class="settings__item-left">
           <text class="settings__item-icon">⌫</text>
@@ -123,13 +116,24 @@ export default {
     },
 
     addNoteCategory() {
+      var self = this
       uni.showModal({
         title: '添加分类',
         editable: true,
-        placeholderText: '请输入分类名称',
+        placeholderText: '请输入分类名称（最多10个字）',
         success: (res) => {
           if (res.confirm && res.content && res.content.trim()) {
-            noteActions.addCategory(null, res.content.trim(), '◻', '#6366F1')
+            var name = res.content.trim()
+            if (name.length > 10) {
+              uni.showToast({ title: '分类名称不能超过10个字', icon: 'none' })
+              return
+            }
+            var exists = self.flatNoteCategories.some(function(c) { return c.name === name })
+            if (exists) {
+              uni.showToast({ title: '分类名称已存在', icon: 'none' })
+              return
+            }
+            noteActions.addCategory(null, name, '◻', '#6366F1')
             uni.showToast({ title: '分类已添加', icon: 'none' })
           }
         }
@@ -137,13 +141,24 @@ export default {
     },
 
     addTodoCategory() {
+      var self = this
       uni.showModal({
         title: '添加分类',
         editable: true,
-        placeholderText: '请输入分类名称',
+        placeholderText: '请输入分类名称（最多10个字）',
         success: (res) => {
           if (res.confirm && res.content && res.content.trim()) {
-            todoActions.addCategory(null, res.content.trim(), '☰', '#6366F1')
+            var name = res.content.trim()
+            if (name.length > 10) {
+              uni.showToast({ title: '分类名称不能超过10个字', icon: 'none' })
+              return
+            }
+            var exists = self.flatTodoCategories.some(function(c) { return c.name === name })
+            if (exists) {
+              uni.showToast({ title: '分类名称已存在', icon: 'none' })
+              return
+            }
+            todoActions.addCategory(null, name, '☰', '#6366F1')
             uni.showToast({ title: '分类已添加', icon: 'none' })
           }
         }
@@ -188,15 +203,14 @@ export default {
             remove(KEYS.TODO_CATEGORIES)
             noteState.notes = []
             todoState.todos = []
+            noteState.categories = []
+            todoState.categories = []
             uni.showToast({ title: '已清空', icon: 'none' })
           }
         }
       })
     },
 
-    goDevDocs() {
-      uni.navigateTo({ url: '/pages/dev-docs/dev-docs' })
-    }
   }
 }
 </script>

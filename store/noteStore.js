@@ -161,7 +161,12 @@ export const noteActions = {
   },
 
   batchDelete(ids) {
-    ids.forEach(id => this.remove(id))
+    var trashId = getSpecialCategoryId(noteState.categories, 'trash')
+    if (noteState.currentCategoryId === trashId) {
+      ids.forEach(id => this.permanentDelete(id))
+    } else {
+      ids.forEach(id => this.remove(id))
+    }
     noteState.isBatchMode = false
     noteState.selectedIds = []
   },
@@ -223,6 +228,9 @@ export const noteActions = {
       parent.children = parent.children.filter(ch => ch.id !== id)
     } else {
       noteState.categories = noteState.categories.filter(c => c.id !== id)
+    }
+    if (noteState.currentCategoryId === id) {
+      noteState.currentCategoryId = 'all'
     }
     noteState.notes.forEach(n => {
       if (n.categoryId === id) n.categoryId = 'cat-uncategorized'

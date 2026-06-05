@@ -85,7 +85,7 @@ export default {
 }
 
 .note-card--grid {
-  padding: 24rpx;
+  padding: 20rpx;
 }
 
 .note-card--selected {
@@ -125,7 +125,7 @@ export default {
 }
 
 .note-card--grid .note-card__body {
-  min-height: 140rpx;
+  min-height: 100rpx;
 }
 
 .note-card__header {

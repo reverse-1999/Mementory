@@ -86,12 +86,12 @@ page {
 	--memo-card-bg: #FFFFFF;
 	--memo-card-shadow: 0 2rpx 16rpx rgba(16,185,129,0.08);
 	--memo-card-radius: 20rpx;
-	--memo-primary: #6EE7B7;
+	--memo-primary: #10B981;
 	--memo-primary-light: #ECFDF5;
 	--memo-accent: #F472B6;
 	--memo-text: #064E3B;
 	--memo-text-secondary: #047857;
-	--memo-text-tertiary: #6EE7B7;
+	--memo-text-tertiary: #34D399;
 	--memo-border: #A7F3D0;
 	--memo-divider: #D1FAE5;
 	--memo-navbar-bg: rgba(240,249,244,0.88);

@@ -22,6 +22,7 @@ export const themeActions = {
   setTheme(themeId) {
     themeState.current = themeId
     save(KEYS.THEME, themeId)
+    uni.$emit('themeChanged')
   },
 
   getCurrent() {

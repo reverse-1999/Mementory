@@ -60,6 +60,8 @@
           <text class="editor__meta-value">{{ formatDate(noteData.createdAt || Date.now(), 'full') }}</text>
           <text class="editor__meta-sep">·</text>
           <text class="editor__meta-value">{{ getTimePeriodFromTimestamp(noteData.createdAt || Date.now()) }}</text>
+          <text class="editor__meta-sep">·</text>
+          <text class="editor__meta-value">约{{ readingTime }}分钟</text>
         </view>
         <view class="editor__meta-row">
           <view class="editor__meta-left">
@@ -72,6 +74,21 @@
             <text class="meta-mode-btn" :class="{ 'meta-mode-btn--active': editSubMode === 'preview' }" @click="editSubMode = 'preview'">预览模式</text>
             <text class="meta-mode-btn" :class="{ 'meta-mode-btn--active': editSubMode === 'edit' }" @click="editSubMode = 'edit'">编辑模式</text>
           </view>
+        </view>
+      </view>
+
+      <view v-if="toc.length && editSubMode === 'preview'" class="editor__toc">
+        <view class="editor__toc-header" @click="tocOpen = !tocOpen">
+          <text class="editor__toc-title">📑 目录</text>
+          <text class="editor__toc-arrow">{{ tocOpen ? '▾' : '▸' }}</text>
+        </view>
+        <view v-if="tocOpen" class="editor__toc-list">
+          <text
+            v-for="(item, idx) in toc"
+            :key="idx"
+            class="editor__toc-item"
+            :style="{ paddingLeft: (item.level * 16) + 'rpx' }"
+          >{{ item.level === 1 ? '●' : item.level === 2 ? '○' : '·' }} {{ item.text }}</text>
         </view>
       </view>
 
@@ -101,6 +118,14 @@
 
       <view v-if="editSubMode === 'preview'" class="editor__content-wrap" @click="editSubMode = 'edit'">
         <rich-text :nodes="mdNodes" class="editor__md-preview"></rich-text>
+      </view>
+
+      <view v-if="editSubMode === 'preview' && codeBlocks.length" class="editor__code-actions">
+        <text class="editor__code-label">代码块</text>
+        <view v-for="(block, bidx) in codeBlocks" :key="'cb-' + bidx" class="editor__code-row">
+          <text class="editor__code-preview" @click="editSubMode = 'edit'">{{ block.content }}</text>
+          <text class="editor__code-copy" @click.stop="copyCodeBlock(bidx)">复制</text>
+        </view>
       </view>
 
       <view v-if="noteData.images && noteData.images.length" class="editor__images">
@@ -191,7 +216,7 @@ import { noteState, noteActions } from '../../store/noteStore'
 import { todoState, todoActions } from '../../store/todoStore'
 import { themeActions } from '../../store/themeStore'
 import { formatDate, getTimePeriodFromTimestamp, extractFirstSentence, uuid } from '../../utils/helpers'
-import { parseMarkdown } from '../../utils/markdownParser'
+import { parseMarkdown, extractCodeBlocks, extractTOC, estimateReadingTime } from '../../utils/markdownParser'
 import EditorToolbar from '../../components/EditorToolbar.vue'
 import NoteActionBar from '../../components/NoteActionBar.vue'
 
@@ -204,6 +229,7 @@ export default {
       isNew: true,
       isEditing: false,
       editSubMode: 'edit',
+      tocOpen: false,
       originalFavorite: false,
       statusBarHeight: 20,
       currentTheme: 'default',
@@ -269,6 +295,15 @@ export default {
     mdNodes() {
       return parseMarkdown(this.noteData.content)
     },
+    codeBlocks() {
+      return extractCodeBlocks(this.noteData.content)
+    },
+    toc() {
+      return extractTOC(this.noteData.content)
+    },
+    readingTime() {
+      return estimateReadingTime(this.noteData.content)
+    },
     editBodyPadding() {
       return (this.keyboardHeight + 110) + 'px'
     }
@@ -297,12 +332,48 @@ export default {
     } else {
       this.isNew = true
       this.isEditing = true
+      this.checkDraft()
     }
+  },
+  onUnload() {
+    this.saveDraft()
   },
   onShow() {
     this.currentTheme = themeActions.getCurrent()
+    this.setupShareMenu()
+  },
+  onShareAppMessage() {
+    if (this.pageType === 'note') {
+      return {
+        title: this.noteData.title || 'Mementory 笔记',
+        path: '/pages/editor/editor?type=note&id=' + this.editId,
+        imageUrl: this.noteData.images && this.noteData.images[0] || ''
+      }
+    }
+    return {
+      title: 'Mementory - 记录你的想法',
+      path: '/pages/index/index'
+    }
+  },
+  onShareTimeline() {
+    if (this.pageType === 'note') {
+      return {
+        title: this.noteData.title || 'Mementory 笔记',
+        query: 'type=note&id=' + this.editId
+      }
+    }
+    return {
+      title: 'Mementory - 轻量级 Markdown 笔记',
+      query: ''
+    }
   },
   methods: {
+    setupShareMenu() {
+      wx.showShareMenu({
+        withShareTicket: true,
+        menus: ['shareAppMessage', 'shareTimeline']
+      })
+    },
     loadData() {
       if (this.pageType === 'note') {
         const note = noteState.notes.find(n => n.id === this.editId)
@@ -364,6 +435,7 @@ export default {
         }
       }
       uni.showToast({ title: '保存成功', icon: 'success' })
+      this.clearDraft()
       if (this.isNew) {
         setTimeout(() => { uni.navigateBack() }, 400)
       } else {
@@ -402,20 +474,24 @@ export default {
         count: 1,
         sizeType: ['compressed'],
         success: (res) => {
-          const tempPath = res.tempFilePaths[0]
-          const fs = uni.getFileSystemManager()
-          try {
-            const base64 = fs.readFileSync(tempPath, 'base64')
-            const ext = tempPath.split('.').pop() || 'jpg'
-            const dataUrl = 'data:image/' + ext + ';base64,' + base64
-            if (!this.noteData.images) this.noteData.images = []
-            this.noteData.images.push(dataUrl)
-            uni.showToast({ title: '图片已插入', icon: 'none' })
-          } catch (e) {
-            if (!this.noteData.images) this.noteData.images = []
-            this.noteData.images.push(tempPath)
-            uni.showToast({ title: '图片已插入', icon: 'none' })
-          }
+          var tempPath = res.tempFilePaths[0]
+          var fs = uni.getFileSystemManager()
+          if (!this.noteData.images) this.noteData.images = []
+          var ext = tempPath.split('.').pop() || 'jpg'
+          var savedPath = wx.env.USER_DATA_PATH + '/img_' + Date.now() + '.' + ext
+          var self = this
+          fs.saveFile({
+            tempFilePath: tempPath,
+            filePath: savedPath,
+            success: function(saveRes) {
+              self.noteData.images.push(saveRes.savedFilePath)
+              uni.showToast({ title: '图片已插入', icon: 'none' })
+            },
+            fail: function() {
+              self.noteData.images.push(tempPath)
+              uni.showToast({ title: '图片已插入', icon: 'none' })
+            }
+          })
         }
       })
     },
@@ -464,6 +540,19 @@ export default {
       this.noteData.content += '\n```\n代码内容\n```\n'
     },
 
+    copyCodeBlock(idx) {
+      var blocks = extractCodeBlocks(this.noteData.content)
+      if (blocks[idx]) {
+        var content = this.noteData.content.match(/```[\s\S]*?```/g)
+        if (content && content[idx]) {
+          var code = content[idx].replace(/^```\n?/, '').replace(/\n?```$/, '')
+          uni.setClipboardData({ data: code, success: function() {
+            uni.showToast({ title: '已复制', icon: 'none' })
+          }})
+        }
+      }
+    },
+
     insertAudio() {
       const recorder = uni.getRecorderManager()
       uni.showModal({
@@ -506,7 +595,65 @@ export default {
     },
 
     goBack() {
+      var self = this
+      if (this.isEditing || this.isNew) {
+        if (this.noteData.title || this.noteData.content) {
+          uni.showModal({
+            title: '放弃编辑？',
+            content: '当前有未保存的内容，确定要离开吗？',
+            success: function(res) {
+              if (res.confirm) {
+                uni.navigateBack()
+              }
+            }
+          })
+          return
+        }
+      }
       uni.navigateBack()
+    },
+
+    getDraftKey() {
+      return 'memento_draft_note'
+    },
+
+    saveDraft() {
+      if (!this.isNew && !this.isEditing) return
+      var d = this.noteData
+      if (!d.title && !d.content) return
+      uni.setStorageSync(this.getDraftKey(), JSON.stringify({
+        title: d.title, content: d.content,
+        categoryId: d.categoryId, images: d.images,
+        timestamp: Date.now()
+      }))
+    },
+
+    clearDraft() {
+      uni.removeStorageSync(this.getDraftKey())
+    },
+
+    checkDraft() {
+      var raw = uni.getStorageSync(this.getDraftKey())
+      if (!raw) return
+      try {
+        var draft = JSON.parse(raw)
+        var self = this
+        uni.showModal({
+          title: '恢复草稿',
+          content: '上次编辑未保存，是否恢复？',
+          success: function(res) {
+            if (res.confirm) {
+              self.noteData.title = draft.title || ''
+              self.noteData.content = draft.content || ''
+              self.noteData.categoryId = draft.categoryId || 'cat-uncategorized'
+              self.noteData.images = draft.images || []
+            }
+            uni.removeStorageSync(self.getDraftKey())
+          }
+        })
+      } catch (e) {
+        uni.removeStorageSync(this.getDraftKey())
+      }
     },
 
     enterEditMode() {
@@ -536,14 +683,48 @@ export default {
     },
 
     onMoreActions() {
+      var self = this
       uni.showActionSheet({
-        itemList: ['功能开发中，敬请期待'],
-        success: () => {}
+        itemList: ['导出 Markdown 文件'],
+        success: function(res) {
+          if (res.tapIndex === 0) {
+            self.exportMarkdown()
+          }
+        }
+      })
+    },
+
+    exportMarkdown() {
+      var title = this.noteData.title || '无标题'
+      var content = this.noteData.content || ''
+      var mdText = '# ' + title + '\n\n' + content
+      var fs = uni.getFileSystemManager()
+      var filePath = wx.env.USER_DATA_PATH + '/' + title + '.md'
+      var self = this
+      fs.writeFile({
+        filePath: filePath,
+        data: mdText,
+        encoding: 'utf8',
+        success: function() {
+          uni.shareFileMessage({
+            filePath: filePath,
+            fileName: title + '.md',
+            success: function() {
+              uni.showToast({ title: '已分享', icon: 'none' })
+            },
+            fail: function(err) {
+              if (err.errMsg && err.errMsg.indexOf('cancel') > -1) return
+              uni.showToast({ title: '分享失败', icon: 'none' })
+            }
+          })
+        },
+        fail: function() {
+          uni.showToast({ title: '导出失败', icon: 'none' })
+        }
       })
     },
 
     onShareNote(payload) {
-      console.log('Share payload:', payload)
     }
   },
   setup() {
@@ -925,5 +1106,88 @@ export default {
   line-height: 1.9;
   word-break: break-all;
   padding: 20rpx 0;
+}
+
+.editor__toc {
+  margin: 0 36rpx 8rpx;
+  background: var(--memo-card-bg);
+  border-radius: 12rpx;
+  border: 1rpx solid var(--memo-border);
+  overflow: hidden;
+}
+
+.editor__toc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 20rpx;
+}
+
+.editor__toc-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--memo-text);
+}
+
+.editor__toc-arrow {
+  font-size: 24rpx;
+  color: var(--memo-text-tertiary);
+}
+
+.editor__toc-list {
+  padding: 0 20rpx 16rpx;
+}
+
+.editor__toc-item {
+  display: block;
+  font-size: 24rpx;
+  color: var(--memo-text-secondary);
+  line-height: 2;
+}
+
+.editor__code-actions {
+  margin: 0 36rpx 12rpx;
+}
+
+.editor__code-label {
+  font-size: 22rpx;
+  color: var(--memo-text-tertiary);
+  margin-bottom: 8rpx;
+  display: block;
+}
+
+.editor__code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--memo-md-edit-bg, #EEF2FF);
+  border-radius: 8rpx;
+  padding: 12rpx 16rpx;
+  margin-bottom: 6rpx;
+}
+
+.editor__code-preview {
+  flex: 1;
+  font-size: 22rpx;
+  font-family: monospace;
+  color: var(--memo-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 16rpx;
+}
+
+.editor__code-copy {
+  font-size: 22rpx;
+  color: var(--memo-primary);
+  font-weight: 600;
+  padding: 4rpx 16rpx;
+  border: 1rpx solid var(--memo-primary);
+  border-radius: 6rpx;
+  flex-shrink: 0;
+}
+
+.editor__code-copy:active {
+  background: var(--memo-primary-light);
 }
 </style>

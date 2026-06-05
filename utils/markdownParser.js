@@ -17,7 +17,10 @@ var STYLES = {
   ul: 'list-style-type:disc;padding-left:32rpx;margin:4rpx 0;',
   ol: 'list-style-type:decimal;padding-left:32rpx;margin:4rpx 0;',
   li: 'line-height:1.8;margin:2rpx 0;',
-  hr: 'height:0;border:none;border-top:1rpx solid var(--memo-border,#E5E7EB);margin:16rpx 0;'
+  hr: 'height:0;border:none;border-top:1rpx solid var(--memo-border,#E5E7EB);margin:16rpx 0;',
+  table: 'width:100%;border-collapse:collapse;margin:12rpx 0;font-size:28rpx;',
+  th: 'border:1rpx solid var(--memo-border,#E5E7EB);padding:8rpx 12rpx;background:var(--memo-divider,#F3F4F6);font-weight:bold;text-align:left;',
+  td: 'border:1rpx solid var(--memo-border,#E5E7EB);padding:8rpx 12rpx;'
 }
 
 function el(name, children, extraStyle) {
@@ -28,12 +31,22 @@ function el(name, children, extraStyle) {
   return { name: name, attrs: { style: style }, children: children }
 }
 
+var ALLOWED_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:', '#']
+function isSafeUrl(url) {
+  if (!url) return false
+  var l = url.trim().toLowerCase()
+  for (var i = 0; i < ALLOWED_PROTOCOLS.length; i++) {
+    if (l.indexOf(ALLOWED_PROTOCOLS[i]) === 0) return true
+  }
+  return l.indexOf('javascript:') !== 0 && l.indexOf('data:') !== 0
+}
+
 function imgNode(src) {
-  return { name: 'img', attrs: { src: src, style: STYLES.img } }
+  return { name: 'img', attrs: { src: isSafeUrl(src) ? src : '', style: STYLES.img } }
 }
 
 function aNode(href, text) {
-  return { name: 'a', attrs: { href: href, style: STYLES.a }, children: [txt(text)] }
+  return { name: 'a', attrs: { href: isSafeUrl(href) ? href : '#', style: STYLES.a }, children: [txt(text)] }
 }
 
 function txt(t) {
@@ -73,6 +86,43 @@ export function parseMarkdown(md) {
       continue
     }
 
+    if (/^\|.+\|/.test(line) && lines[i + 1] && /^\|[\s\-:]+\|/.test(lines[i + 1])) {
+      var headerRow = line.replace(/^\||\|$/g, '').split('|').map(function(c) { return c.trim() })
+      i += 2
+      var bodyRows = []
+      while (i < lines.length && /^\|.+\|/.test(lines[i])) {
+        bodyRows.push(lines[i].replace(/^\||\|$/g, '').split('|').map(function(c) { return c.trim() }))
+        i++
+      }
+      var headerCells = headerRow.map(function(h) {
+        return { name: 'th', attrs: { style: STYLES.th }, children: [txt(h)] }
+      })
+      var tableChildren = [{ name: 'tr', attrs: {}, children: headerCells }]
+      bodyRows.forEach(function(row) {
+        var cells = row.map(function(c) {
+          return el('td', parseInline(c))
+        })
+        tableChildren.push({ name: 'tr', attrs: {}, children: cells })
+      })
+      nodes.push({ name: 'table', attrs: { style: STYLES.table }, children: tableChildren })
+      continue
+    }
+
+    if (/^[\-\*\+]\s+\[ \]/.test(line)) {
+      var taskItems = []
+      while (i < lines.length && /^[\-\*\+]\s+\[[ x]\]/.test(lines[i])) {
+        var isChecked = /^[\-\*\+]\s+\[x\]/i.test(lines[i])
+        var taskContent = lines[i].replace(/^[\-\*\+]\s+\[[ x]\]\s*/, '')
+        taskItems.push(el('li', [
+          txt(isChecked ? '☑ ' : '☐ '),
+          txt(taskContent)
+        ]))
+        i++
+      }
+      nodes.push(el('ul', taskItems))
+      continue
+    }
+
     if (/^[\-\*\+]\s+/.test(line)) {
       var items = []
       while (i < lines.length && /^[\-\*\+]\s+/.test(lines[i])) {
@@ -108,7 +158,7 @@ export function parseMarkdown(md) {
 
     var paraLines = []
     while (i < lines.length && lines[i].trim() &&
-           !/^(#{1,6}\s|```|[\-\*\+]\s|\d+\.\s|>\s?|[\-\*_]{3,}$)/.test(lines[i])) {
+           !/^(#{1,6}\s|```|^\||[\-\*\+]\s|\d+\.\s|>\s?|[\-\*_]{3,}$)/.test(lines[i])) {
       paraLines.push(lines[i])
       i++
     }
@@ -149,6 +199,47 @@ function parseInline(text) {
     children.push(txt(text.slice(lastIndex)))
   }
   return children.length > 0 ? children : [txt('')]
+}
+
+export function extractCodeBlocks(md) {
+  if (!md) return []
+  var blocks = []
+  var regex = /```[\s\S]*?```/g
+  var match
+  var idx = 0
+  while ((match = regex.exec(md)) !== null) {
+    var content = match[0].replace(/^```\n?/, '').replace(/\n?```$/, '')
+    if (content.length > 80) content = content.substring(0, 80) + '...'
+    blocks.push({ index: idx, content: content })
+    idx++
+  }
+  return blocks
+}
+
+export function extractTOC(md) {
+  if (!md) return []
+  var toc = []
+  var lines = String(md).split('\n')
+  var inCode = false
+  lines.forEach(function(line) {
+    if (/^```/.test(line)) { inCode = !inCode; return }
+    if (inCode) return
+    var m = line.match(/^(#{1,3})\s+(.+)$/)
+    if (m) {
+      toc.push({ level: m[1].length, text: m[2].replace(/[*_~`]+/g, '').trim() })
+    }
+  })
+  return toc
+}
+
+export function estimateReadingTime(md) {
+  if (!md) return 0
+  var text = String(md).replace(/```[\s\S]*?```/g, '')
+    .replace(/[#>*_~`\[\]()!\-+|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  var len = text.length
+  return Math.max(1, Math.ceil(len / 400))
 }
 
 export function stripMarkdown(md) {

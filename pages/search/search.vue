@@ -95,7 +95,8 @@ export default {
       source: 'notes',
       keyword: '',
       filteredResults: [],
-      currentTheme: 'default'
+      currentTheme: 'default',
+      _searchTimer: null
     }
   },
   computed: {
@@ -113,7 +114,13 @@ export default {
   },
   methods: {
     onSearch() {
-      const kw = this.keyword.trim().toLowerCase()
+      var self = this
+      if (this._searchTimer) clearTimeout(this._searchTimer)
+      this._searchTimer = setTimeout(function() {
+        self._doSearch()
+      }, 300)
+    },
+    _doSearch() {      const kw = this.keyword.trim().toLowerCase()
       if (!kw) {
         this.filteredResults = []
         return
@@ -296,8 +303,8 @@ export default {
 }
 
 .search-page__highlight {
-  background: #FEF08A;
-  color: #92400E;
+  background: var(--memo-primary-light, #FEF08A);
+  color: var(--memo-primary, #92400E);
   border-radius: 4rpx;
   padding: 0 4rpx;
 }

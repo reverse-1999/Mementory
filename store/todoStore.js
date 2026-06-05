@@ -198,7 +198,12 @@ export const todoActions = {
   },
 
   batchDelete(ids) {
-    ids.forEach(id => this.remove(id))
+    var trashId = getSpecialCategoryId(todoState.categories, 'trash')
+    if (todoState.currentCategoryId === trashId) {
+      ids.forEach(id => this.permanentDelete(id))
+    } else {
+      ids.forEach(id => this.remove(id))
+    }
     todoState.isBatchMode = false
     todoState.selectedIds = []
   },
@@ -260,6 +265,9 @@ export const todoActions = {
       parent.children = parent.children.filter(ch => ch.id !== id)
     } else {
       todoState.categories = todoState.categories.filter(c => c.id !== id)
+    }
+    if (todoState.currentCategoryId === id) {
+      todoState.currentCategoryId = 'all'
     }
     todoState.todos.forEach(t => {
       if (t.categoryId === id) t.categoryId = 'todo-uncategorized'

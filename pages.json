@@ -35,14 +35,8 @@
 				"navigationStyle": "default"
 			}
 		},
-		{
-			"path": "pages/dev-docs/dev-docs",
-			"style": {
-				"navigationBarTitleText": "开发文档",
-				"navigationStyle": "default"
-			}
-		}
 	],
+	"entryPagePath": "pages/index/index",
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "Mementory",
@@ -50,13 +44,11 @@
 		"backgroundColor": "#F8F9FB"
 	},
 	"tabBar": {
+		"custom": true,
 		"color": "#9CA3AF",
 		"selectedColor": "#6366F1",
 		"backgroundColor": "#FFFFFF",
 		"borderStyle": "white",
-		"fontSize": "28px",
-		"iconWidth": "0px",
-		"spacing": 3,
 		"list": [
 			{
 				"pagePath": "pages/index/index",

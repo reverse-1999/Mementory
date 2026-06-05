@@ -1,4 +1,6 @@
-const KEYS = {
+var STORAGE_VERSION = 1
+
+var KEYS = {
   NOTES: 'memento_notes',
   TODOS: 'memento_todos',
   CATEGORIES: 'memento_categories',
@@ -6,26 +8,31 @@ const KEYS = {
   THEME: 'memento_theme',
   SETTINGS: 'memento_settings',
   TRASH: 'memento_trash',
-  TODO_TRASH: 'memento_todo_trash'
+  TODO_TRASH: 'memento_todo_trash',
+  VERSION: 'memento_storage_version'
 }
 
 export function load(key) {
   try {
-    const raw = uni.getStorageSync(key)
+    var raw = uni.getStorageSync(key)
     if (!raw) return null
-    return JSON.parse(raw)
+    var data = JSON.parse(raw)
+    if (data === null || data === undefined) return null
+    return data
   } catch (e) {
-    console.error(`[Storage] load failed for ${key}:`, e)
     return null
   }
 }
 
 export function save(key, data) {
+  if (data === null || data === undefined) {
+    return false
+  }
   try {
     uni.setStorageSync(key, JSON.stringify(data))
     return true
   } catch (e) {
-    console.error(`[Storage] save failed for ${key}:`, e)
+    uni.showToast({ title: '存储空间不足，请清理数据', icon: 'none', duration: 2000 })
     return false
   }
 }
@@ -39,4 +46,16 @@ export function remove(key) {
   }
 }
 
-export { KEYS }
+export function getStorageInfo() {
+  try {
+    var info = uni.getStorageInfoSync()
+    return {
+      currentSize: info.currentSize,
+      limitSize: info.limitSize
+    }
+  } catch (e) {
+    return { currentSize: 0, limitSize: 10240 }
+  }
+}
+
+export { KEYS, STORAGE_VERSION }

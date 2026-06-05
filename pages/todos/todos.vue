@@ -28,7 +28,7 @@
       <view class="todos-page__batch-actions">
         <text class="todos-page__batch-btn" @click="batchDelete">删除</text>
         <text class="todos-page__batch-btn" @click="batchMoveCategory">移动分类</text>
-        <text class="todos-page__batch-btn" @click="todoState.isBatchMode = false">取消</text>
+        <text class="todos-page__batch-btn" @click="cancelBatch">取消</text>
       </view>
     </view>
 
@@ -67,15 +67,6 @@
     </scroll-view>
 
     <FloatingButton @click="goCreate" />
-
-    <view class="memo-tabbar">
-      <view class="memo-tabbar__item" @click="goHome">
-        <text class="memo-tabbar__label">笔记</text>
-      </view>
-      <view class="memo-tabbar__item" @click="stayHere">
-        <text class="memo-tabbar__label memo-tabbar__label--active">待办</text>
-      </view>
-    </view>
 
     <CategoryDropdown
       :visible="showCategory"
@@ -149,7 +140,6 @@ export default {
   },
   onShow() {
     this.currentTheme = themeActions.getCurrent()
-    uni.hideTabBar()
     todoActions.cleanupTrash()
   },
   methods: {
@@ -238,6 +228,11 @@ export default {
       this.showMenu = false
     },
 
+    cancelBatch() {
+      todoState.isBatchMode = false
+      todoState.selectedIds = []
+    },
+
     batchDelete() {
       if (todoState.selectedIds.length === 0) return
       uni.showModal({
@@ -275,11 +270,6 @@ export default {
     onRefresh() {
       this.refreshing = true
       setTimeout(() => { this.refreshing = false }, 600)
-    },
-
-    stayHere() {},
-    goHome() {
-      uni.switchTab({ url: '/pages/index/index' })
     }
   }
 }

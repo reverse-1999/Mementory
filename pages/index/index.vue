@@ -28,16 +28,16 @@
       <view class="notes-page__batch-actions">
         <text class="notes-page__batch-btn" @click="batchDelete">删除</text>
         <text class="notes-page__batch-btn" @click="batchMoveCategory">移动分类</text>
-        <text class="notes-page__batch-btn" @click="noteState.isBatchMode = false">取消</text>
+        <text class="notes-page__batch-btn" @click="cancelBatch">取消</text>
       </view>
     </view>
 
     <scroll-view
       scroll-y
       class="notes-page__scroll"
-      @refresherrefresh="onRefresh"
       :refresher-enabled="true"
       :refresher-triggered="refreshing"
+      @refresherrefresh="onRefresh"
     >
       <view class="notes-page__content">
         <view v-if="filteredNotes.length === 0" class="notes-page__empty">
@@ -46,11 +46,27 @@
         <text class="notes-page__empty-sub">点击右下角 + 创建第一条笔记吧</text>
       </view>
 
-      <view v-else :class="noteState.viewMode === 'grid' ? 'notes-page__grid' : 'notes-page__list'">
-        <view v-for="note in filteredNotes" :key="note.id" :class="noteState.viewMode === 'grid' ? 'notes-page__grid-item' : ''">
+      <view v-else-if="noteState.viewMode === 'grid'" class="notes-page__grid">
+        <view v-for="(pair, pidx) in notePairs" :key="'row-' + pidx" class="notes-page__grid-row">
+          <view v-for="note in pair" :key="note.id" class="notes-page__grid-item">
+            <NoteCard
+              :note="note"
+              viewMode="grid"
+              :batchMode="noteState.isBatchMode"
+              :selected="noteState.selectedIds.includes(note.id)"
+              @click="goDetail(note)"
+              @longpress="onLongPress(note)"
+              @check="noteActions.toggleBatchSelect(note.id)"
+            />
+          </view>
+        </view>
+      </view>
+
+      <view v-else-if="noteState.viewMode === 'list'" class="notes-page__list">
+        <view v-for="note in filteredNotes" :key="note.id">
           <NoteCard
             :note="note"
-            :viewMode="noteState.viewMode"
+            viewMode="list"
             :batchMode="noteState.isBatchMode"
             :selected="noteState.selectedIds.includes(note.id)"
             @click="goDetail(note)"
@@ -66,15 +82,6 @@
     </scroll-view>
 
     <FloatingButton @click="goCreate" />
-
-    <view class="memo-tabbar">
-      <view class="memo-tabbar__item" @click="stayHere">
-        <text class="memo-tabbar__label memo-tabbar__label--active">笔记</text>
-      </view>
-      <view class="memo-tabbar__item" @click="goTodos">
-        <text class="memo-tabbar__label">待办</text>
-      </view>
-    </view>
 
     <CategoryDropdown
       :visible="showCategory"
@@ -129,6 +136,14 @@ export default {
     },
     categoryName() {
       return noteActions.getCurrentCategoryName()
+    },
+    notePairs() {
+      var notes = this.filteredNotes
+      var pairs = []
+      for (var i = 0; i < notes.length; i += 2) {
+        pairs.push(notes.slice(i, i + 2))
+      }
+      return pairs
     }
   },
   onLoad() {
@@ -148,8 +163,23 @@ export default {
   },
   onShow() {
     this.currentTheme = themeActions.getCurrent()
-    uni.hideTabBar()
     noteActions.cleanupTrash()
+    wx.showShareMenu({
+      withShareTicket: true,
+      menus: ['shareAppMessage', 'shareTimeline']
+    })
+  },
+  onShareAppMessage() {
+    return {
+      title: 'Mementory - 轻量级 Markdown 笔记与待办管理',
+      path: '/pages/index/index'
+    }
+  },
+  onShareTimeline() {
+    return {
+      title: 'Mementory - 轻量级 Markdown 笔记小程序',
+      query: ''
+    }
   },
   methods: {
     goCreate() {
@@ -198,16 +228,24 @@ export default {
     },
 
     moveToCategory(note) {
-      const flatCategories = []
-      noteState.categories.forEach(cat => {
-        if (cat.type !== 'folder') {
+      var flatCategories = []
+      var flatCatList = []
+      noteState.categories.forEach(function(cat) {
+        if (cat.special !== 'trash' && cat.special !== 'favorites') {
           flatCategories.push(cat.name)
+          flatCatList.push(cat)
+          if (cat.children) {
+            cat.children.forEach(function(child) {
+              flatCategories.push(child.name)
+              flatCatList.push(child)
+            })
+          }
         }
       })
       uni.showActionSheet({
         itemList: flatCategories,
-        success: (res) => {
-          const targetCat = noteState.categories.filter(c => c.type !== 'folder')[res.tapIndex]
+        success: function(res) {
+          var targetCat = flatCatList[res.tapIndex]
           if (targetCat) {
             noteActions.update(note.id, { categoryId: targetCat.id })
             uni.showToast({ title: '已移动', icon: 'none' })
@@ -234,6 +272,11 @@ export default {
       this.showMenu = false
     },
 
+    cancelBatch() {
+      noteState.isBatchMode = false
+      noteState.selectedIds = []
+    },
+
     batchDelete() {
       if (noteState.selectedIds.length === 0) return
       uni.showModal({
@@ -249,7 +292,7 @@ export default {
     },
 
     batchMoveCategory() {
-      const flatCategories = noteState.categories.filter(c => c.type !== 'folder' && c.special !== 'trash' && c.special !== 'favorites').map(c => c.name)
+      var flatCategories = noteState.categories.filter(c => c.type !== 'folder' && c.special !== 'trash' && c.special !== 'favorites').map(c => c.name)
       uni.showActionSheet({
         itemList: flatCategories,
         success: (res) => {
@@ -273,11 +316,6 @@ export default {
       setTimeout(() => {
         this.refreshing = false
       }, 600)
-    },
-
-    stayHere() {},
-    goTodos() {
-      uni.switchTab({ url: '/pages/todos/todos' })
     }
   }
 }
@@ -423,8 +461,15 @@ export default {
 
 .notes-page__grid {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 16rpx;
+}
+
+.notes-page__grid-row {
+  display: flex;
+  flex-direction: row;
+  gap: 16rpx;
+  align-items: stretch;
 }
 
 .notes-page__grid-item {
